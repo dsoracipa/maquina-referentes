@@ -19,6 +19,8 @@ class Candidate:
     duration_seconds: Optional[int]
     views: Optional[int]
     likes: Optional[int]
+    comment_count: Optional[int] = None
+    channel_subs: Optional[int] = None   # suscriptores del canal (None si están ocultos)
 
     def is_short(self, max_seconds: int) -> bool:
         return self.duration_seconds is not None and self.duration_seconds <= max_seconds
@@ -71,10 +73,17 @@ class Referente:
     script: Script
     niche_ok: bool = True
     niche_reason: str = ""
+    run_id: Optional[int] = None
 
     def db_row(self) -> dict[str, Any]:
+        from .metrics import compute_metrics  # import local: metrics no depende de models
+
         c = self.candidate
         return {
+            **compute_metrics(c.views, c.likes, c.comment_count, c.published_at, c.channel_subs),
+            "comment_count": c.comment_count,
+            "channel_subs": c.channel_subs,
+            "run_id": self.run_id,
             "platform": c.platform,
             "video_id": c.video_id,
             "url": c.url,

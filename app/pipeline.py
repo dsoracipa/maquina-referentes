@@ -13,6 +13,7 @@ Garantías:
 from __future__ import annotations
 
 import logging
+from typing import Callable
 
 from .interfaces import (
     Source, ViralFilter, Dedup, NicheJudge, VideoAnalyzer,
@@ -38,6 +39,7 @@ class Pipeline:
         script_judge: ScriptJudge | None = None,   # idea-5
         max_results: int = 12,
         script_judge_min_score: int = 7,
+        metrics_refresher: Callable[[], int] | None = None,   # refresca vistas/likes/métricas guardadas
     ) -> None:
         self.source = source
         self.viral_filter = viral_filter
@@ -49,6 +51,7 @@ class Pipeline:
         self.script_judge = script_judge
         self.max_results = max_results
         self.script_judge_min_score = script_judge_min_score
+        self.metrics_refresher = metrics_refresher
 
     def run(self) -> RunStats:
         stats = RunStats()
@@ -71,8 +74,19 @@ class Pipeline:
                     log.exception("fallo procesando %s: %s", cand.video_id, e)
                     stats.errors += 1
         finally:
+            self._refresh_metrics()
             self.store.finish_run(stats)
         return stats
+
+    def _refresh_metrics(self) -> None:
+        """Estadísticas al día de TODO lo guardado, en cada corrida. Nunca rompe la corrida."""
+        if self.metrics_refresher is None:
+            return
+        try:
+            n = self.metrics_refresher()
+            log.info("métricas refrescadas en %d referentes", n)
+        except Exception as e:  # noqa: BLE001
+            log.warning("no pude refrescar métricas: %s", e)
 
     def _process_one(self, cand, stats: RunStats) -> None:
         # 1) Filtro viral (código puro)
@@ -99,7 +113,7 @@ class Pipeline:
 
         # 7) Guardar (upsert)
         ref = Referente(candidate=cand, analysis=analysis, script=script,
-                        niche_ok=True, niche_reason=reason)
+                        niche_ok=True, niche_reason=reason, run_id=stats.run_id)
         inserted = self.store.upsert_referente(ref)
         if inserted:
             stats.new_saved += 1

@@ -43,6 +43,34 @@ CREATE TABLE IF NOT EXISTS app_state (
     value TEXT
 );
 
+-- Métricas extra, corrida de origen y grupos de videos parecidos (migración idempotente)
+ALTER TABLE referentes ADD COLUMN IF NOT EXISTS run_id        BIGINT;
+ALTER TABLE referentes ADD COLUMN IF NOT EXISTS comment_count BIGINT;
+ALTER TABLE referentes ADD COLUMN IF NOT EXISTS channel_subs  BIGINT;
+ALTER TABLE referentes ADD COLUMN IF NOT EXISTS like_rate     DOUBLE PRECISION;
+ALTER TABLE referentes ADD COLUMN IF NOT EXISTS comment_rate  DOUBLE PRECISION;
+ALTER TABLE referentes ADD COLUMN IF NOT EXISTS views_per_day DOUBLE PRECISION;
+ALTER TABLE referentes ADD COLUMN IF NOT EXISTS x_canal       DOUBLE PRECISION;
+ALTER TABLE referentes ADD COLUMN IF NOT EXISTS metrics_at    TIMESTAMPTZ;
+ALTER TABLE referentes ADD COLUMN IF NOT EXISTS embedding     JSONB;
+ALTER TABLE referentes ADD COLUMN IF NOT EXISTS cluster_id    INTEGER;
+CREATE INDEX IF NOT EXISTS idx_referentes_run ON referentes (run_id);
+
+CREATE TABLE IF NOT EXISTS clusters (
+    cluster_id INTEGER PRIMARY KEY,
+    name       TEXT NOT NULL,
+    size       INTEGER NOT NULL,
+    signature  TEXT,
+    detail     JSONB,
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- Referentes viejos: la corrida de origen se deduce de created_at (una sola vez)
+UPDATE referentes f SET run_id = r.run_id
+FROM runs r
+WHERE f.run_id IS NULL AND f.created_at >= r.started_at
+  AND f.created_at <= COALESCE(r.finished_at, r.started_at + interval '1 hour');
+
 -- Idea-5 (USE_EMBED_DEDUP): columna de embeddings con pgvector.
 -- Descomenta si activas ese interruptor:
 -- CREATE EXTENSION IF NOT EXISTS vector;

@@ -39,6 +39,10 @@ GYM_QUERIES: list[str] = [
 ]
 
 
+# Las queries en español (primeras de la lista): las usa la pasada extra de Latam.
+ES_QUERIES: list[str] = GYM_QUERIES[:10]
+
+
 class FixedQueryPlanner:
     def __init__(self, queries: Optional[list[str]] = None) -> None:
         self.base = list(queries) if queries else list(GYM_QUERIES)

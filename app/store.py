@@ -85,8 +85,11 @@ class PostgresStore:
                 INSERT INTO referentes
                     (platform, video_id, url, account, channel_id, title,
                      published_at, duration_seconds, views, likes, summary,
-                     transcript, analysis, script, niche_reason)
-                VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)
+                     transcript, analysis, script, niche_reason,
+                     comment_count, channel_subs, like_rate, comment_rate,
+                     views_per_day, x_canal, run_id)
+                VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,
+                        %s,%s,%s,%s,%s,%s,%s)
                 ON CONFLICT (platform, video_id) DO UPDATE SET
                     url=EXCLUDED.url, account=EXCLUDED.account,
                     title=EXCLUDED.title, published_at=EXCLUDED.published_at,
@@ -94,7 +97,14 @@ class PostgresStore:
                     views=EXCLUDED.views, likes=EXCLUDED.likes,
                     summary=EXCLUDED.summary, transcript=EXCLUDED.transcript,
                     analysis=EXCLUDED.analysis, script=EXCLUDED.script,
-                    niche_reason=EXCLUDED.niche_reason
+                    niche_reason=EXCLUDED.niche_reason,
+                    comment_count=COALESCE(EXCLUDED.comment_count, referentes.comment_count),
+                    channel_subs=COALESCE(EXCLUDED.channel_subs, referentes.channel_subs),
+                    like_rate=COALESCE(EXCLUDED.like_rate, referentes.like_rate),
+                    comment_rate=COALESCE(EXCLUDED.comment_rate, referentes.comment_rate),
+                    views_per_day=COALESCE(EXCLUDED.views_per_day, referentes.views_per_day),
+                    x_canal=COALESCE(EXCLUDED.x_canal, referentes.x_canal),
+                    run_id=COALESCE(referentes.run_id, EXCLUDED.run_id)
                 RETURNING (xmax = 0) AS inserted
                 """,
                 (
@@ -105,10 +115,42 @@ class PostgresStore:
                     json.dumps(row["analysis"], ensure_ascii=False),
                     json.dumps(row["script"], ensure_ascii=False),
                     row["niche_reason"],
+                    row["comment_count"], row["channel_subs"], row["like_rate"],
+                    row["comment_rate"], row["views_per_day"], row["x_canal"],
+                    row["run_id"],
                 ),
             )
             inserted = cur.fetchone()[0]
         return bool(inserted)
+
+    # ---- métricas (refresco de filas ya guardadas) ----
+    def metric_rows(self, only: Optional[list[str]] = None, missing: bool = False) -> list[dict]:
+        """Filas a refrescar. only=[video_id,...] limita; missing=True solo las sin métricas."""
+        sql = "SELECT video_id, channel_id, published_at, views, likes FROM referentes"
+        where, params = [], []
+        if only:
+            where.append("video_id = ANY(%s)")
+            params.append(only)
+        if missing:
+            where.append("(metrics_at IS NULL OR x_canal IS NULL)")
+        if where:
+            sql += " WHERE " + " AND ".join(where)
+        with self._conn.cursor() as cur:
+            cur.execute(sql + " ORDER BY created_at", params)
+            cols = [d[0] for d in cur.description]
+            return [dict(zip(cols, r)) for r in cur.fetchall()]
+
+    def update_metrics(self, rows: list[dict]) -> int:
+        with self._conn.cursor() as cur:
+            for r in rows:
+                cur.execute(
+                    """UPDATE referentes SET views=%s, likes=%s, comment_count=%s, channel_subs=%s,
+                           like_rate=%s, comment_rate=%s, views_per_day=%s, x_canal=%s, metrics_at=now()
+                       WHERE video_id=%s""",
+                    (r["views"], r["likes"], r["comment_count"], r["channel_subs"], r["like_rate"],
+                     r["comment_rate"], r["views_per_day"], r["x_canal"], r["video_id"]),
+                )
+        return len(rows)
 
     def all_summaries(self) -> list[tuple[str, str]]:
         with self._conn.cursor() as cur:
@@ -183,4 +225,32 @@ CREATE TABLE IF NOT EXISTS app_state (
     key   TEXT PRIMARY KEY,
     value TEXT
 );
+
+-- Métricas extra, corrida de origen y grupos de videos parecidos (migración idempotente)
+ALTER TABLE referentes ADD COLUMN IF NOT EXISTS run_id        BIGINT;
+ALTER TABLE referentes ADD COLUMN IF NOT EXISTS comment_count BIGINT;
+ALTER TABLE referentes ADD COLUMN IF NOT EXISTS channel_subs  BIGINT;
+ALTER TABLE referentes ADD COLUMN IF NOT EXISTS like_rate     DOUBLE PRECISION;
+ALTER TABLE referentes ADD COLUMN IF NOT EXISTS comment_rate  DOUBLE PRECISION;
+ALTER TABLE referentes ADD COLUMN IF NOT EXISTS views_per_day DOUBLE PRECISION;
+ALTER TABLE referentes ADD COLUMN IF NOT EXISTS x_canal       DOUBLE PRECISION;
+ALTER TABLE referentes ADD COLUMN IF NOT EXISTS metrics_at    TIMESTAMPTZ;
+ALTER TABLE referentes ADD COLUMN IF NOT EXISTS embedding     JSONB;
+ALTER TABLE referentes ADD COLUMN IF NOT EXISTS cluster_id    INTEGER;
+CREATE INDEX IF NOT EXISTS idx_referentes_run ON referentes (run_id);
+
+CREATE TABLE IF NOT EXISTS clusters (
+    cluster_id INTEGER PRIMARY KEY,
+    name       TEXT NOT NULL,
+    size       INTEGER NOT NULL,
+    signature  TEXT,
+    detail     JSONB,
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- Referentes viejos: la corrida de origen se deduce de created_at (una sola vez)
+UPDATE referentes f SET run_id = r.run_id
+FROM runs r
+WHERE f.run_id IS NULL AND f.created_at >= r.started_at
+  AND f.created_at <= COALESCE(r.finished_at, r.started_at + interval '1 hour');
 """

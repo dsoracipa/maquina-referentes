@@ -36,6 +36,16 @@ class FakeStore:
         self.rows[key] = ref.db_row()
         return inserted
 
+    def metric_rows(self, only=None, missing=False) -> list[dict]:
+        return [{"video_id": k[1], "channel_id": v["channel_id"], "published_at": v["published_at"],
+                 "views": v["views"], "likes": v["likes"]} for k, v in self.rows.items()
+                if not only or k[1] in only]
+
+    def update_metrics(self, rows: list[dict]) -> int:
+        for r in rows:
+            self.rows[("youtube", r["video_id"])].update(r)
+        return len(rows)
+
     def all_summaries(self) -> list[tuple[str, str]]:
         return [(k[1], v.get("summary", "")) for k, v in self.rows.items()]
 

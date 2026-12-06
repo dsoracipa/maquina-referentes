@@ -60,6 +60,7 @@ class Config:
     # Límites de corrida
     max_results_per_run: int = 12
     youtube_pages_per_run: int = 2
+    latam_pages_per_run: int = 1      # pasada extra con sesgo Latam (0 la apaga)
     viral_min_views: int = 500_000
     viral_min_likes: int = 30_000
     short_max_seconds: int = 180
@@ -88,6 +89,7 @@ class Config:
             niche_city=os.getenv("NICHE_CITY", "Bogotá"),
             max_results_per_run=_int("MAX_RESULTS_PER_RUN", 12),
             youtube_pages_per_run=_int("YOUTUBE_PAGES_PER_RUN", 2),
+            latam_pages_per_run=_int("LATAM_PAGES_PER_RUN", 1),
             viral_min_views=_int("VIRAL_MIN_VIEWS", 500_000),
             viral_min_likes=_int("VIRAL_MIN_LIKES", 30_000),
             short_max_seconds=_int("SHORT_MAX_SECONDS", 180),

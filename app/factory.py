@@ -15,6 +15,7 @@ from .embedder import GeminiEmbedder
 from .llm_steps import (
     GeminiNicheJudge, GeminiVideoAnalyzer, GeminiScriptWriter, GeminiScriptJudge,
 )
+from .metrics import refresh_stored
 from .pipeline import Pipeline
 
 
@@ -42,6 +43,7 @@ def build_pipeline(cfg: Config) -> tuple[Pipeline, PostgresStore]:
         max_results_per_run=cfg.max_results_per_run,
         pages_per_run=cfg.youtube_pages_per_run,
         short_max_seconds=cfg.short_max_seconds,
+        latam_pages_per_run=cfg.latam_pages_per_run,
     )
 
     viral = ThresholdViralFilter(cfg.viral_min_views, cfg.viral_min_likes)
@@ -65,5 +67,6 @@ def build_pipeline(cfg: Config) -> tuple[Pipeline, PostgresStore]:
         store=store, script_judge=script_judge,
         max_results=cfg.max_results_per_run,
         script_judge_min_score=cfg.script_judge_min_score,
+        metrics_refresher=lambda: refresh_stored(store, yt_api),
     )
     return pipeline, store

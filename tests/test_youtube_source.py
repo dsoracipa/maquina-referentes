@@ -17,13 +17,15 @@ class _Req:
 class MockYouTubeAPI:
     """Imita googleapiclient: .search().list(...).execute() etc."""
 
-    def __init__(self, search_pages=None, videos=None, channels=None, playlist=None):
+    def __init__(self, search_pages=None, videos=None, channels=None, playlist=None, channel_stats=None):
         # search_pages: dict query -> list de páginas; cada página = (ids, next_token)
         self.search_pages = search_pages or {}
         self._search_calls = {}
         self.videos_db = videos or {}        # id -> item videos.list
         self.channels_db = channels or {}    # channel_id -> uploads playlist id
         self.playlist_db = playlist or {}    # playlist id -> [video_id]
+        self.channel_stats = channel_stats or {}   # channel_id -> statistics
+        self.search_kwargs = []              # kwargs de cada search().list
 
     def search(self):
         return self
@@ -40,7 +42,10 @@ class MockYouTubeAPI:
     # search().list
     def list(self, **kw):
         if "q" in kw:
+            self.search_kwargs.append(kw)
             return self._search_list(**kw)
+        if kw.get("part") == "statistics":
+            return self._channel_stats(**kw)
         if "id" in kw and "part" in kw and "statistics" in kw.get("part", ""):
             return self._videos_list(**kw)
         if "id" in kw and "contentDetails" == kw.get("part"):
@@ -63,6 +68,10 @@ class MockYouTubeAPI:
     def _videos_list(self, id, **_):
         wanted = id.split(",")
         items = [self.videos_db[v] for v in wanted if v in self.videos_db]
+        return _Req({"items": items})
+
+    def _channel_stats(self, id, **_):
+        items = [{"id": c, "statistics": self.channel_stats[c]} for c in id.split(",") if c in self.channel_stats]
         return _Req({"items": items})
 
     def _channels_list(self, id, **_):
