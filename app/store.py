@@ -152,6 +152,44 @@ class PostgresStore:
                 )
         return len(rows)
 
+    # ---- patrones y grupos ----
+    def pattern_rows(self, with_embedding: bool = False) -> list[dict]:
+        extra = ", embedding" if with_embedding else ""
+        with self._conn.cursor() as cur:
+            cur.execute(f"""SELECT video_id, title, account, summary, analysis, views, likes, duration_seconds,
+                                   like_rate, comment_rate, views_per_day, x_canal, cluster_id{extra}
+                            FROM referentes ORDER BY created_at""")
+            cols = [d[0] for d in cur.description]
+            return [dict(zip(cols, r)) for r in cur.fetchall()]
+
+    def save_embeddings(self, embs: dict[str, list[float]]) -> int:
+        with self._conn.cursor() as cur:
+            for vid, e in embs.items():
+                cur.execute("UPDATE referentes SET embedding=%s WHERE video_id=%s", (json.dumps(e), vid))
+        return len(embs)
+
+    def load_clusters(self) -> list[dict]:
+        with self._conn.cursor() as cur:
+            cur.execute("SELECT cluster_id, name, size, signature, detail FROM clusters ORDER BY cluster_id")
+            cols = [d[0] for d in cur.description]
+            return [dict(zip(cols, r)) for r in cur.fetchall()]
+
+    def save_clusters(self, result: dict) -> None:
+        """Reemplaza los grupos guardados por `result` (salida de app.clusters.build_clusters)."""
+        with self._conn.transaction():
+            with self._conn.cursor() as cur:
+                cur.execute("UPDATE referentes SET cluster_id=NULL")
+                cur.execute("DELETE FROM clusters")
+                for c in result["clusters"]:
+                    detail = {"video_ids": c["video_ids"], "top_traits": c["top_traits"],
+                              "k": result["k"], "silhouette": result["silhouette"]}
+                    cur.execute("INSERT INTO clusters (cluster_id, name, size, signature, detail) "
+                                "VALUES (%s,%s,%s,%s,%s)",
+                                (c["cluster_id"], c["name"], c["size"], c["signature"],
+                                 json.dumps(detail, ensure_ascii=False)))
+                for vid, cid in result["assign"].items():
+                    cur.execute("UPDATE referentes SET cluster_id=%s WHERE video_id=%s", (cid, vid))
+
     def all_summaries(self) -> list[tuple[str, str]]:
         with self._conn.cursor() as cur:
             cur.execute("SELECT video_id, COALESCE(summary,'') FROM referentes")
