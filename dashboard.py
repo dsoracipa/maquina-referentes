@@ -129,6 +129,6 @@ for r in refs:
 
 st.subheader("Historial de corridas")
 if runs:
-    st.dataframe(runs, use_container_width=True)
+    st.dataframe(runs, width="stretch")
 else:
     st.info("Sin corridas todavía.")
