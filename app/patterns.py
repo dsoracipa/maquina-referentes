@@ -205,6 +205,7 @@ def top_combinations(df: pd.DataFrame, sizes: tuple[int, ...] = (2, 3), min_coun
 
 
 def duration_stats(df: pd.DataFrame) -> dict[str, Optional[float]]:
+    df = _analizados(df)   # misma muestra que el resto de los patrones
     return {
         "n": int(df["duration_seconds"].notna().sum()),
         "duracion_media": _mean(df["duration_seconds"]), "duracion_mediana": _median(df["duration_seconds"]),
