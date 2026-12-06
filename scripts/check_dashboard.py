@@ -15,6 +15,7 @@ def main() -> int:
     print("expanders (referentes):", len(at.expander))
     print("botones:", [b.label for b in at.button])
     print("tablas:", len(at.dataframe))
+    print("tablas de formato:", len(at.table))
     return 0
 
 

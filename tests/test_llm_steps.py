@@ -31,14 +31,14 @@ c = make_candidate("v", 600_000, 40_000)
 
 
 def test_guion_incompleto_lanza():
-    w = GeminiScriptWriter(StubClient(text=json.dumps({"hook": "x"})), "m")
+    w = GeminiScriptWriter(StubClient(text=json.dumps({"hook": "x"})), "m", with_video=False)
     with pytest.raises(ValueError):
         w.write(c, VideoAnalysis(summary="s"))
 
 
 def test_guion_completo_ok():
     body = {"hook": "h", "desarrollo": [{"beat": "1", "texto": "t"}], "cta": "ven"}
-    s = GeminiScriptWriter(StubClient(text=json.dumps(body)), "m").write(c, VideoAnalysis(summary="s"))
+    s = GeminiScriptWriter(StubClient(text=json.dumps(body)), "m", with_video=False).write(c, VideoAnalysis(summary="s"))
     assert s.hook == "h" and s.cta == "ven"
 
 

@@ -71,6 +71,15 @@ def fetch_runs(store):
         return [dict(zip(cols, r)) for r in cur.fetchall()]
 
 
+def _txt(v) -> str:
+    """Valor de formato legible en una celda (dict/list -> texto)."""
+    if isinstance(v, dict):
+        return ", ".join(f"{k}: {x}" for k, x in v.items())
+    if isinstance(v, list):
+        return ", ".join(map(str, v))
+    return "" if v is None else str(v)
+
+
 store = get_store()
 
 # ---- Acciones ----
@@ -123,8 +132,24 @@ for r in refs:
             st.markdown("**Estructura original**")
             st.json(analysis, expanded=False)
         with right:
-            st.markdown("**Guion para el gimnasio (Bogotá)**")
             script = r["script"] if isinstance(r["script"], dict) else json.loads(r["script"] or "{}")
+            fo, fg = analysis.get("formato") or {}, script.get("formato") or {}
+            if fo:
+                st.markdown("**Formato: original → guion**")
+                st.table([
+                    {"": k, "original": _txt(fo.get(k)), "guion": _txt(fg.get(k))}
+                    for k in ("tipo_visual", "hay_persona_hablando", "audio")
+                ] + [{"": k, "original": _txt(fo.get(k)), "guion": ""}
+                     for k in ("musica", "ritmo_de_cortes", "estilo_texto_pantalla", "elementos_visuales_clave")])
+            adapt = script.get("adaptacion_formato") or {}
+            if adapt:
+                st.markdown(
+                    "**Adaptación de formato**  \n"
+                    f"- Se mantiene: {adapt.get('se_mantiene', '')}  \n"
+                    f"- Cambia: {adapt.get('cambia', '')}  \n"
+                    f"- Por qué: {adapt.get('por_que', '')}"
+                )
+            st.markdown("**Guion para el gimnasio (Bogotá)**")
             st.json(script, expanded=True)
 
 st.subheader("Historial de corridas")

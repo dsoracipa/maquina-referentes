@@ -30,10 +30,14 @@ class VideoAnalysis:
     summary: str = ""
     transcript: str = ""
     hook: str = ""
-    beats: list[dict[str, Any]] = field(default_factory=list)   # [{timestamp, description}]
+    # [{timestamp, duracion_seg, lo_que_se_ve, lo_que_se_oye, texto_en_pantalla}]
+    beats: list[dict[str, Any]] = field(default_factory=list)
     on_screen_text: list[str] = field(default_factory=list)
     cta: str = ""
     why_it_worked: list[str] = field(default_factory=list)
+    # Cómo se ve y se oye: {tipo_visual, hay_persona_hablando, audio, musica,
+    # ritmo_de_cortes, estilo_texto_pantalla, elementos_visuales_clave, descripcion}
+    formato: dict[str, Any] = field(default_factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -43,10 +47,13 @@ class VideoAnalysis:
 class Script:
     """Guion de 30-60s para el negocio del nicho."""
     hook: str = ""
-    desarrollo: list[dict[str, Any]] = field(default_factory=list)  # [{beat, texto, toma, texto_en_pantalla}]
+    # [{beat, duracion_seg, lo_que_se_ve, lo_que_se_oye, texto_en_pantalla}]
+    desarrollo: list[dict[str, Any]] = field(default_factory=list)
     cta: str = ""
     duracion_estimada_seg: Optional[int] = None
     notas: str = ""
+    formato: dict[str, Any] = field(default_factory=dict)              # {tipo_visual, hay_persona_hablando, audio}
+    adaptacion_formato: dict[str, Any] = field(default_factory=dict)   # {se_mantiene, cambia, por_que}
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)

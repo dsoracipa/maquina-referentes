@@ -19,7 +19,7 @@ from .interfaces import (
     ScriptWriter, ScriptJudge, Store,
 )
 from .gemini_client import GeminiQuotaExhausted
-from .models import Referente, RunStats
+from .models import Referente, RunStats, Script
 
 log = logging.getLogger(__name__)
 
@@ -94,10 +94,21 @@ class Pipeline:
             return
         stats.passed_niche += 1
 
-        # 5) Guion
-        script = self.script_writer.write(cand, analysis)
+        # 5-6) Guion + juez de guion
+        script = self.write_script(cand, analysis)
 
-        # 6) Juez de guion (idea-5): reescribe una vez si baja
+        # 7) Guardar (upsert)
+        ref = Referente(candidate=cand, analysis=analysis, script=script,
+                        niche_ok=True, niche_reason=reason)
+        inserted = self.store.upsert_referente(ref)
+        if inserted:
+            stats.new_saved += 1
+        else:
+            stats.duplicates_skipped += 1
+
+    def write_script(self, cand, analysis) -> Script:
+        """Guion y, con el juez (idea-5), una reescritura si puntúa bajo."""
+        script = self.script_writer.write(cand, analysis)
         if self.script_judge is not None:
             score, comment = self.script_judge.score(cand, analysis, script)
             if score < self.script_judge_min_score:
@@ -108,12 +119,4 @@ class Pipeline:
                         script = rewritten  # conserva el mejor; ante empate, el reescrito
                 except Exception as e:  # noqa: BLE001
                     log.warning("reescritura falló, conservo original: %s", e)
-
-        # 7) Guardar (upsert)
-        ref = Referente(candidate=cand, analysis=analysis, script=script,
-                        niche_ok=True, niche_reason=reason)
-        inserted = self.store.upsert_referente(ref)
-        if inserted:
-            stats.new_saved += 1
-        else:
-            stats.duplicates_skipped += 1
+        return script
