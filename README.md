@@ -73,7 +73,43 @@ Por defecto todo usa `gemini-3.5-flash-lite` (capa gratis: ~500 pedidos/día, 15
 solo da ~20 pedidos/día gratis. Si la cuota diaria se agota, la corrida se corta
 limpia y lo anota en `runs.notes`; los videos no procesados se toman en la próxima.
 
+## Métricas extra (solo código)
+
+Cada referente guarda además: `comment_count`, `like_rate` (likes/vistas), `comment_rate`,
+`views_per_day` (vistas ÷ días desde la publicación, mínimo 1 día), `channel_subs` y
+`x_canal` = vistas ÷ suscriptores del canal (un canal chico que se vuelve viral dice que ganó
+el **formato**). Cada corrida refresca las estadísticas de todo lo guardado
+(`python -m scripts.refresh_metrics [--missing] [--only ID ...]` lo hace a mano). La búsqueda
+suma una pasada extra con sesgo Latam (`regionCode` rotando CO/MX/AR/CL/PE + `relevanceLanguage=es`,
+`LATAM_PAGES_PER_RUN=0` la apaga); el filtro viral (500.000 vistas Y 30.000 likes) y el dedup se
+aplican igual después. La migración es idempotente (`ensure_schema` / `schema.sql`).
+
+## Patrones (pestaña «Patrones»)
+
+- **Números por código** (`app/patterns.py`, pandas, determinista): cuántos videos usan cada rasgo
+  («8 de 34»), lift de vistas y like_rate con vs sin el rasgo (con n y marca «confiable»), combinaciones
+  de 2-3 rasgos que se repiten, duración y cortes por 10 s, tipo de gancho vs vistas, y 5 hallazgos
+  con sus cifras marcados «respaldado por datos».
+- **Grupos de videos parecidos** (`app/clusters.py`): embedding de Gemini del texto de análisis
+  (formato + rasgos + gancho + resumen) guardado en `referentes.embedding` (JSONB), k-means en numpy con
+  k ≤ 6 elegido por silhouette, y UN llamado a Gemini por grupo para nombrarlo. Sin scikit-learn.
+- La página siempre muestra N y que correlación no es causa. «Usar / evitar / probar» lo decide el dueño.
+
+`python -m scripts.patterns` imprime el reporte; `--cluster` calcula embeddings que falten
+(nunca repite los ya guardados), agrupa y nombra (un grupo con los mismos miembros conserva su nombre).
+
+## Dashboard
+
+Pestañas **Referentes | Patrones | Corridas | Cómo funciona**, KPIs arriba, filtros en la barra lateral
+(gancho, formato visual, audio, tono, tema, rango de vistas, corrida, texto), tarjetas con miniatura y
+detalle «Original | Tu guion» con descarga `.md` y copiar. Capturas en `docs/screenshots/`
+(`python -m scripts.screenshots`, necesita `pip install playwright` y Chrome). Ver `docs/DISENO.md`.
+
 ## Scripts útiles
+
+- `python -m scripts.refresh_metrics [--missing] [--only ID ...]` — refresca vistas, likes, comentarios, suscriptores y métricas.
+- `python -m scripts.patterns [--cluster] [--only ID ...] [--force-embed]` — patrones y grupos.
+- `python -m scripts.screenshots` — capturas del dashboard (1440 y 390 px).
 
 - `python -m scripts.dedup_proof` — prueba de cero duplicados + filtro viral sobre la DB.
 - `python -m scripts.smoke` — chequea Supabase, Gemini y YouTube.
@@ -116,7 +152,9 @@ En Actions: `gh secret set <NOMBRE>`. En Streamlit Cloud: Settings → Secrets
 pytest -q
 ```
 
-Cubren: filtro viral (bordes exactos 500k/30k, `None`), dedup + upsert,
+133 tests. Cubren: métricas (fórmulas y datos faltantes), pasada Latam, patrones (conteos, lift,
+combinaciones), grupos (k-means, silhouette, nombre con Gemini simulado), ayudas del dashboard
+(formatos, filtros, orden, HTML escapado), filtro viral (bordes exactos 500k/30k, `None`), dedup + upsert,
 casi-duplicado por embeddings, rotación/paginación/confirmación de Short y
 re-escaneo de canales ganadores, y el pipeline completo con mocks (aislamiento de
 fallos, tope de resultados, registro de corridas).

@@ -5,7 +5,7 @@
 ## Links
 
 - **Código (GitHub):** https://github.com/dsoracipa/maquina-referentes-30x
-- **Dashboard:** pendiente del clic del dueño en share.streamlit.io (pasos abajo). El dashboard ya se probó sin servidor contra la base real (`python -m scripts.check_dashboard`): 36 referentes, 3 corridas, botón «Correr ahora», sin errores.
+- **Dashboard (Streamlit Cloud):** https://maquina-referentes-30x-kfmrhytdappmzzagvt8zffz.streamlit.app/ (el rediseño llega cuando `main` se suba a GitHub, ver `docs/PENDIENTE_PUSH.md`). Antes: pendiente del clic del dueño en share.streamlit.io (pasos abajo). El dashboard ya se probó sin servidor contra la base real (`python -m scripts.check_dashboard`): 36 referentes, 3 corridas, botón «Correr ahora», sin errores.
 - **Corrida por GitHub Actions (corrida 2):** https://github.com/dsoracipa/maquina-referentes-30x/actions/runs/47617046335
 - **Programado:** `.github/workflows/run.yml`, cron cada 6 h + botón manual (`workflow_dispatch`).
 
@@ -137,7 +137,26 @@ Tres ejemplos de la base:
 | «Which Workout Split Is Actually Best?» (Jeff Nippard, 20,6 M) | persona_a_camara, habla a cámara, voz_a_camara, gráficos y tier list · gancho lista_numerada, tono educativo, tema rutina | Un entrenador de la sede habla a cámara y arma la tier list de rutinas. `tipo_visual` mixto: los gráficos pasan a plantillas 2D de CapCut, y `adaptacion_formato` lo explica. |
 | «Si no lo haces así lo estás haciendo mal» (Jynfits, 13,6 M) | demostracion, nadie habla, solo_musica, títulos grandes · estructura comparacion, tono humor, tema humor_gym | Dos tomas de una socia (mal / bien) levantando una garrafa, solo música, corte en el beat. `cambia`: nada. |
 
-## Casos borde probados (66 tests, `pytest -q`)
+## Métricas extra y página de patrones
+
+- **Métricas por referente** (código, sin IA; migración idempotente ya aplicada en Supabase; las 36 filas tienen todas): `comment_count`, `like_rate`, `comment_rate`, `views_per_day`, `channel_subs`, `x_canal`. Cada corrida las refresca para todo lo guardado. `x_canal` va de 0,13× a 118,6×: **27 de 34** videos tienen más vistas que suscriptores el canal (mediana 3,7×).
+- **Búsqueda Latam:** pasada extra con `regionCode` (CO, MX, AR, CL, PE, rotando) y `relevanceLanguage=es`. Comprobada contra la API real (25 resultados para CO); el filtro viral y el dedup siguen igual.
+- **Pestaña «Patrones»** (`app/patterns.py`, números por código; muestra: **34 videos analizados de 36**). Hallazgos actuales, cada uno con su cifra:
+  1. 29 de 34 (85 %) usan zoom, 26 de 34 (76 %) cortes rápidos y 24 de 34 (71 %) no tienen CTA.
+  2. «Cortes rápidos + sin CTA» aparecen juntos en 17 de 34.
+  3. Los 4 videos con gancho de humor promedian 4,5× las vistas de los otros 30 (pero su like_rate es 0,93×: más alcance, no más likes por vista).
+  4. En 27 de 34 las vistas superan a los suscriptores del canal (mediana 3,7×).
+  5. Duración mediana 32 s; mediana de 5,0 cortes por cada 10 s.
+- **Grupos por embeddings** (k = 3 por silhouette, 0,09: separación débil, la página lo dice): «Humor de gimnasio + zoom rápido + tono humorístico» (17), «Tono educativo + gráficos anatómicos + errores» (13), «Antes y después con voz en off» (6). Volver a correr `python -m scripts.patterns --cluster` hizo 0 llamados a Gemini (embeddings y nombres reutilizados).
+- La página muestra N y que la correlación no es causa. Decidir qué usar, evitar o probar es del dueño.
+
+## Dashboard rediseñado
+
+Pestañas Referentes | Patrones | Corridas | Cómo funciona; KPIs (referentes, corridas, última corrida, duplicados en la base = 0, mínimos de vistas y likes como prueba del filtro); filtros laterales; tarjetas con miniatura, vistas, likes, like rate, x canal; detalle «Original | Tu guion» con línea de tiempo, adaptación de formato resaltada y descarga/copia del guion. Capturas en `docs/screenshots/` (desktop 1440 y mobile 390 de cada pestaña, más el detalle abierto) y explicación en `docs/DISENO.md`.
+
+## Casos borde probados (133 tests, `pytest -q`)
+
+- Métricas y dashboard (nuevos): vistas/likes/comentarios/suscriptores `None` o 0 dan `None`, nunca 0 inventado; video de hoy no divide por cero días; suscriptores ocultos; refresco que falla no tumba la corrida; la pasada Latam no duplica ids, no deja pasar no-Shorts ni no-virales y puede apagarse; números 999.960 → «1M»; búsqueda sin acentos; HTML de títulos escapado; estado vacío y sin resultados.
 
 - Filtro viral: exactamente 500.000 / 30.000 pasa; 499.999 vistas o 29.999 likes rechaza; vistas `None`, likes `None`, ambos `None` y 0 rechazan; umbral configurable.
 - Dedup: exacto por `(platform, video_id)`; upsert inserta una vez y luego actualiza; casi-duplicado por embeddings; texto distinto no es duplicado.
@@ -160,4 +179,4 @@ Tres ejemplos de la base:
 
 ## Qué hice, qué faltó, qué haría con una semana más
 
-Construí una máquina en Python que corre sola: busca Shorts de gimnasio en YouTube con queries rotatorias y re-escaneando los canales que ya dieron un referente, aplica el filtro viral en código (500 mil vistas y 30 mil likes, sin IA), descarta lo fuera de nicho con Gemini, analiza cada video pasándole la URL a Gemini (resumen, transcripción, gancho, beats con lo que se ve y lo que se oye, texto en pantalla, CTA, por qué funcionó y el formato y los rasgos con vocabulario fijo para poder compararlos en SQL: tipo visual, si alguien habla, audio, ritmo de cortes, elementos visuales, tipo de gancho, estructura, CTA, tono y tema) y escribe un guion de 30 a 60 segundos para un gimnasio en Bogotá que sigue la estructura y el formato del original; si el gimnasio no puede grabarlo igual (por ejemplo una animación 3D), el guion propone la versión posible más cercana y explica qué cambia y por qué. Todo se guarda en Supabase sin duplicados, con un historial de corridas, un dashboard en Streamlit, una corrida programada cada 6 horas en GitHub Actions y 66 tests. Cada paso es una pieza intercambiable, y de las ideas extra solo encendí el juez de guion porque una prueba real mostró que mejora los guiones flojos. Faltó publicar el dashboard (necesita un clic en Streamlit Cloud), sumar TikTok e Instagram, y la cuota gratis de Gemini limita cuántos videos se procesan al día. Con una semana más: agregaría TikTok e Instagram vía Apify; haría que el planificador de queries aprenda de qué búsquedas dan más ganadores; ajustaría los embeddings y el umbral para detectar videos casi iguales entre plataformas; calibraría el juez de guion contra guiones que el equipo de 30X apruebe; añadiría un reporte semanal de tendencias; y pasaría el dashboard a Next.js con inicio de sesión.
+Construí una máquina en Python que corre sola: busca Shorts de gimnasio en YouTube con queries rotatorias y re-escaneando los canales que ya dieron un referente, aplica el filtro viral en código (500 mil vistas y 30 mil likes, sin IA), descarta lo fuera de nicho con Gemini, analiza cada video pasándole la URL a Gemini (resumen, transcripción, gancho, beats con lo que se ve y lo que se oye, texto en pantalla, CTA, por qué funcionó y el formato y los rasgos con vocabulario fijo para poder compararlos en SQL: tipo visual, si alguien habla, audio, ritmo de cortes, elementos visuales, tipo de gancho, estructura, CTA, tono y tema) y escribe un guion de 30 a 60 segundos para un gimnasio en Bogotá que sigue la estructura y el formato del original; si el gimnasio no puede grabarlo igual (por ejemplo una animación 3D), el guion propone la versión posible más cercana y explica qué cambia y por qué. Todo se guarda en Supabase sin duplicados, con un historial de corridas, un dashboard en Streamlit, una corrida programada cada 6 horas en GitHub Actions y 133 tests. Cada paso es una pieza intercambiable, y de las ideas extra solo encendí el juez de guion porque una prueba real mostró que mejora los guiones flojos. Faltó publicar el dashboard (necesita un clic en Streamlit Cloud), sumar TikTok e Instagram, y la cuota gratis de Gemini limita cuántos videos se procesan al día. Con una semana más: agregaría TikTok e Instagram vía Apify; haría que el planificador de queries aprenda de qué búsquedas dan más ganadores; ajustaría los embeddings y el umbral para detectar videos casi iguales entre plataformas; calibraría el juez de guion contra guiones que el equipo de 30X apruebe; añadiría un reporte semanal de tendencias; y pasaría el dashboard a Next.js con inicio de sesión.
