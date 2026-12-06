@@ -13,3 +13,4 @@ La app de Streamlit Cloud se actualiza sola cuando `main` llega a GitHub.
 |---|---|
 | 068b476 | Métricas extra, run_id por referente, refresco por corrida, pasada Latam, migración, `scripts/refresh_metrics` |
 | 2921167 | Patrones (app/patterns.py), grupos por embeddings (app/clusters.py), scripts/patterns |
+| 8fe01be | Dashboard redise�ado, app/ui.py, tests, scripts/screenshots, config de tema |

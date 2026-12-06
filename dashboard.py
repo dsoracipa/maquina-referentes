@@ -376,7 +376,7 @@ with tab_pat:
         st.caption("Los números salen de código (pandas) sobre el vocabulario fijo del análisis. "
                    "Decidir qué usar, evitar o probar es decisión tuya: aquí solo están los datos.")
 
-        c1, c2 = st.columns([2, 3], gap="large")
+        c1 = c2 = st.container()
         with c1:
             st.markdown("#### Rasgos más comunes")
             tc = pt.trait_counts(df).head(15)
