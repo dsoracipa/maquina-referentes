@@ -76,32 +76,48 @@ def fmt_x(x: Any) -> str:
 
 
 def _dt(v: Any) -> Optional[datetime]:
-    if v is None:
+    """Fecha con zona, o None si no hay dato válido (None, NaN, NaT, texto vacío o basura).
+
+    pd.NaT es una subclase de datetime que no soporta astimezone/replace, y NaN != NaN.
+    """
+    if v is None or v != v:
         return None
     if isinstance(v, datetime):
         dt = v
     else:
         try:
-            dt = datetime.fromisoformat(str(v).replace("Z", "+00:00"))
+            dt = datetime.fromisoformat(str(v).strip().replace("Z", "+00:00"))
         except ValueError:
             return None
-    return dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc)
+    try:
+        return dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc)
+    except (TypeError, ValueError):
+        return None
 
 
-def fmt_date(v: Any) -> str:
-    """'05 may 2025' (hora de Bogotá)."""
+def _bogota(v: Any) -> Optional[datetime]:
     dt = _dt(v)
     if dt is None:
-        return VACIO
-    dt = dt.astimezone(BOGOTA)
+        return None
+    try:
+        return dt.astimezone(BOGOTA)
+    except (ValueError, OverflowError, OSError):
+        return None
+
+
+def fmt_date(v: Any, vacio: str = VACIO) -> str:
+    """'05 may 2025' (hora de Bogotá)."""
+    dt = _bogota(v)
+    if dt is None:
+        return vacio
     return f"{dt.day:02d} {MESES[dt.month - 1]} {dt.year}"
 
 
-def fmt_datetime(v: Any) -> str:
-    dt = _dt(v)
+def fmt_datetime(v: Any, vacio: str = VACIO) -> str:
+    """'05 may 2025 14:30' (hora de Bogotá). Sin dato válido devuelve `vacio`."""
+    dt = _bogota(v)
     if dt is None:
-        return VACIO
-    dt = dt.astimezone(BOGOTA)
+        return vacio
     return f"{dt.day:02d} {MESES[dt.month - 1]} {dt.year} {dt:%H:%M}"
 
 

@@ -507,13 +507,17 @@ with tab_runs:
     else:
         import pandas as pd
         rdf = pd.DataFrame(runs).sort_values("run_id")
+        # Una corrida en marcha o caída no tiene finished_at ni contadores: NaT/NaN/None, nunca romper
+        for _c in ("candidates", "passed_viral", "passed_niche", "new_saved", "duplicates_skipped", "errors"):
+            rdf[_c] = pd.to_numeric(rdf[_c], errors="coerce").fillna(0).astype(int)
         st.markdown("#### Nuevos vs duplicados saltados por corrida")
         chart = rdf.assign(Corrida="Corrida " + rdf["run_id"].astype(str)).set_index("Corrida")[["new_saved", "duplicates_skipped"]] \
             .rename(columns={"new_saved": "Nuevos", "duplicates_skipped": "Duplicados saltados"})
         st.bar_chart(chart, color=["#16a34a", "#f59e0b"], height=260, stack=False)
         st.markdown("#### Historial")
         tabla = rdf.sort_values("run_id", ascending=False).assign(
-            Inicio=lambda d: d["started_at"].map(ui.fmt_datetime), Fin=lambda d: d["finished_at"].map(ui.fmt_datetime))
+            Inicio=lambda d: d["started_at"].map(ui.fmt_datetime),
+            Fin=lambda d: d["finished_at"].map(lambda v: ui.fmt_datetime(v, vacio="en curso")))
         st.dataframe(
             tabla.rename(columns={"run_id": "Corrida", "candidates": "Candidatos", "passed_viral": "Pasan filtro viral",
                                   "passed_niche": "Pasan nicho", "new_saved": "Nuevos", "duplicates_skipped": "Duplicados saltados",
