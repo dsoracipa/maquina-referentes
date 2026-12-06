@@ -102,7 +102,7 @@ class Pipeline:
             score, comment = self.script_judge.score(cand, analysis, script)
             if score < self.script_judge_min_score:
                 try:
-                    rewritten = self.script_writer.write(cand, analysis)
+                    rewritten = self.script_writer.write(cand, analysis, feedback=comment)
                     new_score, _ = self.script_judge.score(cand, analysis, rewritten)
                     if new_score >= score:
                         script = rewritten  # conserva el mejor; ante empate, el reescrito

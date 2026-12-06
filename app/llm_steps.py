@@ -108,7 +108,7 @@ class GeminiScriptWriter:
         self.niche = niche
         self.city = city
 
-    def write(self, c: Candidate, analysis: VideoAnalysis) -> Script:
+    def write(self, c: Candidate, analysis: VideoAnalysis, feedback: str = "") -> Script:
         base = {
             "hook": analysis.hook,
             "beats": analysis.beats,
@@ -122,7 +122,8 @@ class GeminiScriptWriter:
             "siguiendo el mismo esqueleto beat por beat (gancho, desarrollo, CTA), con tomas "
             "y texto en pantalla. En español, listo para grabar.\n\n"
             f"ESTRUCTURA ORIGINAL:\n{json.dumps(base, ensure_ascii=False)}\n\n"
-            "Devuelve SOLO JSON:\n"
+            + (f"UN EDITOR REVISÓ TU VERSIÓN ANTERIOR. CORRIGE ESTO:\n{feedback}\n\n" if feedback else "")
+            + "Devuelve SOLO JSON:\n"
             "{\n"
             '  "hook": "primeros 3s",\n'
             '  "desarrollo": [{"beat": "nombre", "texto": "lo que se dice", "toma": "plano/encuadre", "texto_en_pantalla": "overlay"}],\n'

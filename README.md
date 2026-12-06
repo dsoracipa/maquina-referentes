@@ -48,9 +48,16 @@ Source(YouTube) → ViralFilter(código) → Dedup → VideoAnalyzer(Gemini)
 
 El cableado está en `app/factory.py`; el orquestador en `app/pipeline.py`.
 
-## Interruptores idea-5 (por defecto OFF)
+## Interruptores idea-5
 
-Se activan en `.env`. Enciéndelos solo si una corrida muestra que ayudan.
+Se cambian en `.env` / secrets. Solo se encendió el que una prueba real mostró útil
+(detalle en `docs/ENTREGA.md`; reproducible con `python -m scripts.flag_experiment`):
+
+| Flag | Estado | Por qué |
+|---|---|---|
+| `USE_SCRIPT_JUDGE` | **ON** | 4 de 12 guiones reales puntuaron < 7; reescritos con el comentario del juez subieron a 7, 9, 10 y 8 |
+| `USE_EMBED_DEDUP` | OFF | 0 pares casi duplicados (coseno ≥ 0.92) en 36 referentes; el dedup exacto basta |
+| `USE_QUERY_PLANNER` | OFF | cada corrida ya llena su tope de 12 con la lista fija + canales ganadores |
 
 - `USE_SCRIPT_JUDGE` — Gemini puntúa el guion; si es bajo, reescribe una vez y se
   queda con el mejor (ante fallo, conserva el original).
@@ -58,6 +65,20 @@ Se activan en `.env`. Enciéndelos solo si una corrida muestra que ayudan.
   del dedup exacto (usa pgvector o coseno en memoria).
 - `USE_QUERY_PLANNER` — Gemini propone queries nuevas a partir de los ganadores;
   si falla, cae a la lista fija.
+
+## Modelos y cuota gratis
+
+Por defecto todo usa `gemini-3.5-flash-lite` (capa gratis: ~500 pedidos/día, 15/min).
+`gemini-2.5-flash` ya no está disponible para cuentas nuevas y `gemini-3.8-flash`
+solo da ~20 pedidos/día gratis. Si la cuota diaria se agota, la corrida se corta
+limpia y lo anota en `runs.notes`; los videos no procesados se toman en la próxima.
+
+## Scripts útiles
+
+- `python -m scripts.dedup_proof` — prueba de cero duplicados + filtro viral sobre la DB.
+- `python -m scripts.smoke` — chequea Supabase, Gemini y YouTube.
+- `python -m scripts.flag_experiment 12` — experimento de los flags idea-5.
+- `python -m scripts.show_one [video_id]` — muestra un referente con su guion.
 
 ## Correr en local
 

@@ -52,7 +52,8 @@ class VideoAnalyzer(Protocol):
 
 @runtime_checkable
 class ScriptWriter(Protocol):
-    def write(self, c: Candidate, analysis: VideoAnalysis) -> Script:
+    def write(self, c: Candidate, analysis: VideoAnalysis, feedback: str = "") -> Script:
+        """feedback: comentario del juez de guion para reescribir (idea-5)."""
         ...
 
 

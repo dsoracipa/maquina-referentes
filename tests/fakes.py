@@ -79,7 +79,7 @@ class FakeNicheJudge:
 
 
 class FakeScriptWriter:
-    def write(self, c: Candidate, analysis) -> Script:
+    def write(self, c: Candidate, analysis, feedback: str = "") -> Script:
         return Script(hook="gancho gym", cta="ven al gimnasio", duracion_estimada_seg=45)
 
 

@@ -35,6 +35,12 @@ def main() -> int:
             total, distintos = cur.fetchone()
             cur.execute("SELECT COUNT(*) FROM referentes WHERE script IS NOT NULL AND script::text <> '{}'")
             con_guion = cur.fetchone()[0]
+            cur.execute(
+                "SELECT MIN(views), MIN(likes), MAX(duration_seconds), "
+                "COUNT(*) FILTER (WHERE COALESCE(script->>'hook','')<>'' AND COALESCE(script->>'cta','')<>'' "
+                "AND jsonb_array_length(COALESCE(script->'desarrollo','[]'::jsonb))>0) FROM referentes"
+            )
+            min_views, min_likes, max_dur, guiones_completos = cur.fetchone()
             cur.execute(DEDUP_QUERY)
             dups = cur.fetchall()
             cur.execute(
@@ -48,6 +54,10 @@ def main() -> int:
             "distintos_platform_video_id": distintos,
             "sin_duplicados": total == distintos and not dups,
             "con_guion": con_guion,
+            "guiones_completos (hook+desarrollo+cta)": guiones_completos,
+            "min_views (>=500000)": min_views,
+            "min_likes (>=30000)": min_likes,
+            "max_duration_seconds (<=180)": max_dur,
             "filas_duplicadas (deben ser 0)": len(dups),
             "runs": [
                 {"run_id": r[0], "new_saved": r[1], "duplicates_skipped": r[2],

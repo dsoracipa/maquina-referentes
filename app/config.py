@@ -65,7 +65,7 @@ class Config:
     short_max_seconds: int = 180
 
     # Interruptores idea-5
-    use_script_judge: bool = False
+    use_script_judge: bool = True
     use_embed_dedup: bool = False
     use_query_planner: bool = False
     script_judge_min_score: int = 7
@@ -91,7 +91,7 @@ class Config:
             viral_min_views=_int("VIRAL_MIN_VIEWS", 500_000),
             viral_min_likes=_int("VIRAL_MIN_LIKES", 30_000),
             short_max_seconds=_int("SHORT_MAX_SECONDS", 180),
-            use_script_judge=_bool("USE_SCRIPT_JUDGE", False),
+            use_script_judge=_bool("USE_SCRIPT_JUDGE", True),
             use_embed_dedup=_bool("USE_EMBED_DEDUP", False),
             use_query_planner=_bool("USE_QUERY_PLANNER", False),
             script_judge_min_score=_int("SCRIPT_JUDGE_MIN_SCORE", 7),
