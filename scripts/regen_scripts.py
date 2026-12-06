@@ -5,7 +5,7 @@ Uso:  python -m scripts.regen_scripts [--force] [--limit N] [video_id ...]
 - NO busca videos nuevos: solo relee las filas de `referentes`.
 - En serie, un video a la vez. Si se agota la cuota diaria de Gemini, para;
   al correrlo otra vez sigue con los que faltan (los que ya tienen
-  `analysis.formato` se saltan, salvo --force).
+  `analysis.formato` y `analysis.rasgos` se saltan, salvo --force).
 - Nunca borra filas. Si el análisis o el guion nuevo falla, la fila queda
   como estaba (análisis y guion viejos).
 """
@@ -33,18 +33,19 @@ def row_to_candidate(r: dict) -> Candidate:
     )
 
 
-def has_formato(r: dict) -> bool:
+def ya_rehecho(r: dict) -> bool:
+    """Ya tiene el análisis nuevo (formato + rasgos con vocabulario fijo)."""
     a = r.get("analysis")
     if isinstance(a, str):
         a = json.loads(a or "{}")
-    return bool((a or {}).get("formato"))
+    return bool((a or {}).get("formato")) and bool((a or {}).get("rasgos"))
 
 
 def regen_rows(rows: list[dict], analyzer, write_script, upsert, *, force: bool = False) -> dict:
     """Núcleo testeable. write_script(cand, analysis) -> Script; upsert(Referente)."""
     out = {"total": len(rows), "rehechos": 0, "saltados": 0, "fallidos": 0, "fallos": [], "cuota_agotada": False}
     for r in rows:
-        if not force and has_formato(r):
+        if not force and ya_rehecho(r):
             out["saltados"] += 1
             continue
         cand = row_to_candidate(r)

@@ -70,7 +70,7 @@ def test_analizador_pide_y_guarda_formato_y_beats_ve_oye():
     assert a.formato["tipo_visual"] == "animacion_3d" and a.formato["hay_persona_hablando"] is False
     assert a.beats[0]["lo_que_se_ve"] == "v"
     prompt = client.calls[0][2]
-    for k in ("tipo_visual", "hay_persona_hablando", "ritmo_de_cortes", "elementos_visuales_clave",
+    for k in ("tipo_visual", "hay_persona_hablando", "ritmo_cortes", "cortes_por_10s", "elementos_visuales_clave",
               "lo_que_se_ve", "lo_que_se_oye", "duracion_seg"):
         assert k in prompt
 
@@ -198,7 +198,7 @@ def _row(vid, formato=None):
     return {"platform": "youtube", "video_id": vid, "url": f"https://www.youtube.com/watch?v={vid}",
             "account": "a", "channel_id": "UC", "title": vid, "published_at": None,
             "duration_seconds": 30, "views": 600_000, "likes": 40_000, "niche_reason": "ok",
-            "analysis": {"summary": "s", **({"formato": formato} if formato else {})}}
+            "analysis": {"summary": "s", **({"formato": formato, "rasgos": {"tono": "humor"}} if formato else {})}}
 
 
 class Analyzer:

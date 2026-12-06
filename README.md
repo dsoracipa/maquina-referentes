@@ -80,7 +80,7 @@ limpia y lo anota en `runs.notes`; los videos no procesados se toman en la próx
 - `python -m scripts.flag_experiment 12` — experimento de los flags idea-5.
 - `python -m scripts.show_one [video_id]` — muestra un referente con su guion.
 - `python -m scripts.regen_scripts [--force] [video_id ...]` — rehace análisis (con formato) y guion de los referentes guardados, en serie, sin buscar ni borrar; si algo falla deja la fila como estaba.
-- `python -m scripts.formato_proof` — revisa que ningún guion invente a alguien hablando a cámara ni cambie el formato sin explicarlo.
+- `python -m scripts.formato_proof` — revisa que ningún guion invente a alguien hablando a cámara ni cambie el formato sin explicarlo, que todo rasgo esté en el vocabulario fijo (`app/vocab.py`), y muestra un `GROUP BY` por rasgo.
 
 ## Correr en local
 

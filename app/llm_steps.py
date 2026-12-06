@@ -12,6 +12,10 @@ import re
 from typing import Optional
 
 from .models import Candidate, VideoAnalysis, Script
+from .vocab import (
+    ELEMENTOS_VISUALES, FORMATO, RASGOS, normalizar_formato, normalizar_formato_guion,
+    normalizar_rasgos, opciones_prompt, slug,
+)
 
 log = logging.getLogger(__name__)
 
@@ -65,26 +69,25 @@ class GeminiNicheJudge:
         return bool(data["adaptable"]), str(data.get("razon", ""))
 
 
-TIPOS_VISUALES = ("animacion_3d", "animacion_2d", "persona_a_camara", "b_roll",
-                  "grabacion_de_pantalla", "mixto", "otro")
-TIPOS_AUDIO = ("voz_en_off", "voz_a_camara", "dialogo", "solo_musica", "sin_voz", "asmr", "otro")
-
 FORMATO_SCHEMA = (
     '  "formato": {\n'
-    f'    "tipo_visual": "uno de {"|".join(TIPOS_VISUALES)}",\n'
+    + opciones_prompt(FORMATO) + "\n"
     '    "hay_persona_hablando": true|false,  // ¿alguien habla EN pantalla (a cámara o en diálogo)? Una voz en off NO cuenta\n'
-    f'    "audio": "uno de {"|".join(TIPOS_AUDIO)}",\n'
-    '    "musica": {"tipo": "género o ninguna", "ritmo": "lento|medio|rápido"},\n'
-    '    "ritmo_de_cortes": 0,  // cortes aproximados cada 10 segundos\n'
-    '    "estilo_texto_pantalla": "subtítulos palabra a palabra, títulos grandes, ninguno...",\n'
-    '    "elementos_visuales_clave": ["flechas", "cámara lenta", "pantalla dividida", "contador 1-5", "X roja / check verde"...],\n'
+    '    "musica_tipo": "género en pocas palabras o ninguna",\n'
+    '    "cortes_por_10s": 0,  // cortes aproximados cada 10 segundos\n'
+    f'    "elementos_visuales_clave": ["cero o más de {"|".join(ELEMENTOS_VISUALES)}"],\n'
     '    "descripcion": "una frase: cómo se VE y cómo se OYE el video"\n'
     "  },\n"
+    '  "rasgos": {\n'
+    + opciones_prompt(RASGOS) + "\n"
+    "  },\n"
+    "  // Usa EXACTAMENTE uno de los valores listados. Si ninguno sirve pon \"otro\" y explica en "
+    '"<campo>_detalle".\n'
 )
 
 
 def _norm(v) -> str:
-    return str(v or "").strip().lower()
+    return slug(v)
 
 
 class GeminiVideoAnalyzer:
@@ -114,7 +117,7 @@ class GeminiVideoAnalyzer:
         data = _load_json(raw)
         if not str(data.get("summary", "")).strip():
             raise ValueError(f"análisis vacío para {c.video_id}")
-        formato = data.get("formato") if isinstance(data.get("formato"), dict) else {}
+        formato = normalizar_formato(data.get("formato"))
         return VideoAnalysis(
             summary=str(data.get("summary", "")),
             transcript=str(data.get("transcript", "")),
@@ -124,6 +127,7 @@ class GeminiVideoAnalyzer:
             cta=str(data.get("cta", "")),
             why_it_worked=list(data.get("why_it_worked", []) or []),
             formato=formato,
+            rasgos=normalizar_rasgos(data.get("rasgos")),
         )
 
 
@@ -205,8 +209,8 @@ class GeminiScriptWriter:
             f"2. El {self.niche} tiene: celular, entrenadores y socios reales, su sede, y apps gratis de edición "
             "(CapCut) y de animación sencilla. NO tiene animador 3D ni estudio, así que una animación 3D NO se "
             "puede hacer tal cual. Si el original no se puede hacer con eso, propone la versión posible más "
-            "cercana (animación 2D sencilla en una app gratis grabada de pantalla, o un entrenador real con "
-            "flechas y cámara lenta encima y SOLO voz en off), pon en formato.tipo_visual el tipo que de verdad "
+            "cercana (animacion_2d sencilla en una app gratis grabada de pantalla, o demostracion: un "
+            "entrenador real con flechas y cámara lenta encima y SOLO voz en off), pon en formato.tipo_visual el tipo que de verdad "
             "se va a grabar, y dilo en adaptacion_formato: qué se mantiene, qué cambia y por qué. 'cambia' es "
             "'nada' solo si el guion se graba exactamente con el mismo tipo visual y audio.\n"
             + no_factible
@@ -221,8 +225,8 @@ class GeminiScriptWriter:
             + (f"UN EDITOR REVISÓ TU VERSIÓN ANTERIOR. CORRIGE ESTO:\n{feedback}\n\n" if feedback else "")
             + "Devuelve SOLO JSON:\n"
             "{\n"
-            '  "formato": {"tipo_visual": "...", "hay_persona_hablando": true|false, "audio": "..."},  '
-            "// mismos valores posibles que el original\n"
+            f'  "formato": {{"tipo_visual": "uno de {"|".join(FORMATO["tipo_visual"])}", '
+            f'"hay_persona_hablando": true|false, "audio": "uno de {"|".join(FORMATO["audio"])}"}},\n'
             '  "adaptacion_formato": {"se_mantiene": "...", "cambia": "nada | qué cambia", "por_que": "..."},\n'
             '  "hook": "primeros 3s",\n'
             '  "desarrollo": [{"beat": "nombre", "duracion_seg": 5, "lo_que_se_ve": "imagen exacta", '
@@ -247,7 +251,7 @@ class GeminiScriptWriter:
                 cta=str(data.get("cta", "")),
                 duracion_estimada_seg=data.get("duracion_estimada_seg"),
                 notas=str(data.get("notas", "")),
-                formato=data.get("formato") if isinstance(data.get("formato"), dict) else {},
+                formato=normalizar_formato_guion(data.get("formato")),
                 adaptacion_formato=(data.get("adaptacion_formato")
                                     if isinstance(data.get("adaptacion_formato"), dict) else {}),
             )

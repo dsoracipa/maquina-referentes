@@ -140,7 +140,12 @@ for r in refs:
                     {"": k, "original": _txt(fo.get(k)), "guion": _txt(fg.get(k))}
                     for k in ("tipo_visual", "hay_persona_hablando", "audio")
                 ] + [{"": k, "original": _txt(fo.get(k)), "guion": ""}
-                     for k in ("musica", "ritmo_de_cortes", "estilo_texto_pantalla", "elementos_visuales_clave")])
+                     for k in ("ritmo_cortes", "cortes_por_10s", "musica_ritmo", "musica_tipo",
+                               "estilo_texto_pantalla", "elementos_visuales_clave")])
+            rasgos = analysis.get("rasgos") or {}
+            if rasgos:
+                st.markdown("**Rasgos del original**")
+                st.table([{"rasgo": k, "valor": _txt(v)} for k, v in rasgos.items()])
             adapt = script.get("adaptacion_formato") or {}
             if adapt:
                 st.markdown(

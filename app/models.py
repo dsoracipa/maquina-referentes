@@ -35,9 +35,13 @@ class VideoAnalysis:
     on_screen_text: list[str] = field(default_factory=list)
     cta: str = ""
     why_it_worked: list[str] = field(default_factory=list)
-    # Cómo se ve y se oye: {tipo_visual, hay_persona_hablando, audio, musica,
-    # ritmo_de_cortes, estilo_texto_pantalla, elementos_visuales_clave, descripcion}
+    # Cómo se ve y se oye, vocabulario fijo (app/vocab.py): {tipo_visual, audio,
+    # hay_persona_hablando, ritmo_cortes, cortes_por_10s, musica_ritmo, musica_tipo,
+    # estilo_texto_pantalla, elementos_visuales_clave, descripcion}
     formato: dict[str, Any] = field(default_factory=dict)
+    # Rasgos de contenido con vocabulario fijo (app/vocab.py): {tipo_gancho, estructura,
+    # tipo_cta, tono, tema, zona_corporal}; "otro" lleva "<campo>_detalle".
+    rasgos: dict[str, Any] = field(default_factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
