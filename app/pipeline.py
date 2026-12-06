@@ -18,6 +18,7 @@ from .interfaces import (
     Source, ViralFilter, Dedup, NicheJudge, VideoAnalyzer,
     ScriptWriter, ScriptJudge, Store,
 )
+from .gemini_client import GeminiQuotaExhausted
 from .models import Referente, RunStats
 
 log = logging.getLogger(__name__)
@@ -61,6 +62,11 @@ class Pipeline:
                     break
                 try:
                     self._process_one(cand, stats)
+                except GeminiQuotaExhausted as e:
+                    log.warning("corto la corrida: %s", e)
+                    stats.errors += 1
+                    stats.notes = str(e)
+                    break
                 except Exception as e:  # noqa: BLE001 — aislar fallo por video
                     log.exception("fallo procesando %s: %s", cand.video_id, e)
                     stats.errors += 1

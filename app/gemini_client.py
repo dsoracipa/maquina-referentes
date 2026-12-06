@@ -9,6 +9,7 @@ exacta del SDK, y para poder mockearlo en tests:
 from __future__ import annotations
 
 import logging
+import re
 
 from tenacity import (
     retry,
@@ -24,10 +25,25 @@ class GeminiRateLimit(Exception):
     pass
 
 
+class GeminiQuotaExhausted(Exception):
+    """Cuota diaria agotada: reintentar no sirve; la corrida debe parar."""
+
+
+_RETRY_DELAY_RE = re.compile(r"retrydelay'?\"?:\s*'?\"?(\d+)s")
+
+
+def _retry_delay_seconds(exc: Exception) -> int | None:
+    m = _RETRY_DELAY_RE.search(str(exc).lower())
+    return int(m.group(1)) if m else None
+
+
 def _is_rate_limit(exc: Exception) -> bool:
     msg = str(exc).lower()
     code = getattr(exc, "code", None) or getattr(exc, "status_code", None)
-    return code in (429, 503) or "429" in msg or "rate" in msg or "quota" in msg or "resource_exhausted" in msg
+    if code in (429, 500, 503):
+        return True
+    # Ojo: "rate" sola coincide con "generativelanguage" de la URL; usa frases exactas.
+    return any(s in msg for s in ("429", "resource_exhausted", "rate limit", "quota", "503", "unavailable", "overloaded"))
 
 
 class GeminiClient:
@@ -55,7 +71,11 @@ class GeminiClient:
                 return fn()
             except Exception as e:  # noqa: BLE001
                 if _is_rate_limit(e):
-                    log.warning("Gemini rate-limit, reintentando: %s", e)
+                    delay = _retry_delay_seconds(e)
+                    if delay is not None and delay > 120:
+                        # Cuota diaria: esperar horas no tiene sentido en una corrida.
+                        raise GeminiQuotaExhausted(f"cuota diaria agotada (reintento en {delay}s)") from e
+                    log.warning("Gemini rate-limit, reintentando: %s", str(e)[:200])
                     raise GeminiRateLimit(str(e)) from e
                 raise
 

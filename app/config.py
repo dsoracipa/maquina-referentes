@@ -47,10 +47,10 @@ class Config:
     supabase_db_url: str = ""
 
     # Modelos (intercambiables)
-    gemini_niche_model: str = "gemini-2.5-flash"
-    gemini_video_model: str = "gemini-2.5-flash"
-    gemini_script_model: str = "gemini-2.5-flash"
-    gemini_judge_model: str = "gemini-2.5-flash"
+    gemini_niche_model: str = "gemini-3.5-flash-lite"
+    gemini_video_model: str = "gemini-3.5-flash-lite"
+    gemini_script_model: str = "gemini-3.5-flash-lite"
+    gemini_judge_model: str = "gemini-3.5-flash-lite"
     gemini_embed_model: str = "gemini-embedding-001"
 
     # Nicho
@@ -79,10 +79,10 @@ class Config:
             supabase_url=os.getenv("SUPABASE_URL", ""),
             supabase_service_key=os.getenv("SUPABASE_SERVICE_KEY", ""),
             supabase_db_url=os.getenv("SUPABASE_DB_URL", ""),
-            gemini_niche_model=os.getenv("GEMINI_NICHE_MODEL", "gemini-2.5-flash"),
-            gemini_video_model=os.getenv("GEMINI_VIDEO_MODEL", "gemini-2.5-flash"),
-            gemini_script_model=os.getenv("GEMINI_SCRIPT_MODEL", "gemini-2.5-flash"),
-            gemini_judge_model=os.getenv("GEMINI_JUDGE_MODEL", "gemini-2.5-flash"),
+            gemini_niche_model=os.getenv("GEMINI_NICHE_MODEL", "gemini-3.5-flash-lite"),
+            gemini_video_model=os.getenv("GEMINI_VIDEO_MODEL", "gemini-3.5-flash-lite"),
+            gemini_script_model=os.getenv("GEMINI_SCRIPT_MODEL", "gemini-3.5-flash-lite"),
+            gemini_judge_model=os.getenv("GEMINI_JUDGE_MODEL", "gemini-3.5-flash-lite"),
             gemini_embed_model=os.getenv("GEMINI_EMBED_MODEL", "gemini-embedding-001"),
             niche=os.getenv("NICHE", "gimnasios"),
             niche_city=os.getenv("NICHE_CITY", "Bogotá"),

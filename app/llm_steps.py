@@ -56,14 +56,12 @@ class GeminiNicheJudge:
             f"{contexto}\n"
             'Responde SOLO JSON: {"adaptable": true|false, "razon": "una frase"}'
         )
-        try:
-            data = _load_json(self.client.generate_text(self.model, prompt, json_mode=True))
-            ok = bool(data.get("adaptable", False))
-            return ok, str(data.get("razon", ""))
-        except Exception as e:  # noqa: BLE001
-            log.warning("niche judge falló: %s", e)
-            # Fallo del juez: no descartamos por un error técnico.
-            return True, f"juez no disponible ({e})"
+        # Un fallo del modelo se propaga: el pipeline lo cuenta como error y no
+        # guarda el video (se reintenta en la próxima corrida).
+        data = _load_json(self.client.generate_text(self.model, prompt, json_mode=True))
+        if "adaptable" not in data:
+            raise ValueError("juez de nicho sin respuesta válida")
+        return bool(data["adaptable"]), str(data.get("razon", ""))
 
 
 class GeminiVideoAnalyzer:
@@ -86,21 +84,19 @@ class GeminiVideoAnalyzer:
             '  "why_it_worked": ["razón 1", "razón 2", "razón 3"]\n'
             "}"
         )
-        try:
-            raw = self.client.generate_from_youtube(self.model, c.url, prompt, json_mode=True)
-            data = _load_json(raw)
-            return VideoAnalysis(
-                summary=str(data.get("summary", "")),
-                transcript=str(data.get("transcript", "")),
-                hook=str(data.get("hook", "")),
-                beats=list(data.get("beats", []) or []),
-                on_screen_text=list(data.get("on_screen_text", []) or []),
-                cta=str(data.get("cta", "")),
-                why_it_worked=list(data.get("why_it_worked", []) or []),
-            )
-        except Exception as e:  # noqa: BLE001
-            log.warning("video analyzer falló para %s: %s", c.video_id, e)
-            return VideoAnalysis(summary=f"(análisis no disponible: {e})")
+        raw = self.client.generate_from_youtube(self.model, c.url, prompt, json_mode=True)
+        data = _load_json(raw)
+        if not str(data.get("summary", "")).strip():
+            raise ValueError(f"análisis vacío para {c.video_id}")
+        return VideoAnalysis(
+            summary=str(data.get("summary", "")),
+            transcript=str(data.get("transcript", "")),
+            hook=str(data.get("hook", "")),
+            beats=list(data.get("beats", []) or []),
+            on_screen_text=list(data.get("on_screen_text", []) or []),
+            cta=str(data.get("cta", "")),
+            why_it_worked=list(data.get("why_it_worked", []) or []),
+        )
 
 
 class GeminiScriptWriter:
@@ -135,18 +131,17 @@ class GeminiScriptWriter:
             '  "notas": "indicaciones de grabación"\n'
             "}"
         )
-        try:
-            data = _load_json(self.client.generate_text(self.model, prompt, json_mode=True))
-            return Script(
-                hook=str(data.get("hook", "")),
-                desarrollo=list(data.get("desarrollo", []) or []),
-                cta=str(data.get("cta", "")),
-                duracion_estimada_seg=data.get("duracion_estimada_seg"),
-                notas=str(data.get("notas", "")),
-            )
-        except Exception as e:  # noqa: BLE001
-            log.warning("script writer falló para %s: %s", c.video_id, e)
-            return Script(hook="", notas=f"(guion no disponible: {e})")
+        data = _load_json(self.client.generate_text(self.model, prompt, json_mode=True))
+        script = Script(
+            hook=str(data.get("hook", "")),
+            desarrollo=list(data.get("desarrollo", []) or []),
+            cta=str(data.get("cta", "")),
+            duracion_estimada_seg=data.get("duracion_estimada_seg"),
+            notas=str(data.get("notas", "")),
+        )
+        if not script.hook.strip() or not script.desarrollo or not script.cta.strip():
+            raise ValueError(f"guion incompleto para {c.video_id}")
+        return script
 
 
 class GeminiScriptJudge:
